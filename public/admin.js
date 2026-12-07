@@ -109,6 +109,7 @@ const el = {
   saveDrinkBtn: document.getElementById('saveDrinkBtn'),
   saveStaffBtn: document.getElementById('saveStaffBtn'),
   saveMenuBtn: document.getElementById('saveMenuBtn'),
+  convertMenuScBtn: document.getElementById('convertMenuScBtn'),
   saveUsersBtn: document.getElementById('saveUsersBtn'),
   adminUsersList: document.getElementById('adminUsersList'),
   newAdminUsername: document.getElementById('newAdminUsername'),
@@ -1151,6 +1152,37 @@ function currentMenuRestaurant() {
   return String(el.menuRestaurantSelect.value || '').trim();
 }
 
+function convertCurrentRestaurantMenuSc() {
+  if (!requireAuth()) return;
+  if (!hasPermission('menus')) return setStatus('此帳號沒有菜單權限。', true);
+  const rest = currentMenuRestaurant();
+  if (!rest) return setStatus('請先選擇餐廳。', true);
+  if (state.menuEdit) return setStatus('請先完成目前餐點的更改，再批次補轉簡體。', true);
+  const categories = state.seed.menus[rest] || {};
+  const changes = [];
+  try {
+    Object.values(categories).forEach(items => {
+      if (!Array.isArray(items)) return;
+      items.forEach(item => {
+        if (!item) return;
+        const tc = String(item.nameTc || '').trim();
+        const sc = String(item.nameSc || '').trim();
+        if (!tc || (sc && sc !== tc)) return;
+        const converted = toSc(tc);
+        if (converted !== String(item.nameSc || '')) changes.push({ item, converted });
+      });
+    });
+  } catch {
+    // Conversion reports its own error. Apply nothing if any conversion failed.
+    return;
+  }
+  if (!changes.length) return setStatus('目前餐廳沒有需要補轉的簡體菜名。');
+  changes.forEach(({ item, converted }) => { item.nameSc = converted; });
+  renderMenuItems();
+  markDirty(`已補轉「${rest}」${changes.length} 個簡體菜名`);
+  setStatus(`已在畫面補轉「${rest}」所有分類共 ${changes.length} 個簡體菜名，請檢查各分類後按「儲存此區」寫入資料庫。`);
+}
+
 function currentMenuCategory() {
   return el.menuCategorySelect.value;
 }
@@ -1179,7 +1211,7 @@ function updateCategoryRenameControls() {
     el.deleteCategoryBtn.classList.toggle('opacity-60', !enabled);
     el.deleteCategoryBtn.classList.toggle('cursor-not-allowed', !enabled);
   }
-  [el.menuImportFile, el.menuImportBtn, el.menuImportUpdateExisting].forEach(node => {
+  [el.menuImportFile, el.menuImportBtn, el.menuImportUpdateExisting, el.convertMenuScBtn].forEach(node => {
     if (!node) return;
     node.disabled = !importEnabled;
     node.classList.toggle('opacity-60', !importEnabled);
@@ -2175,6 +2207,7 @@ el.saveRestaurantBtn.onclick = () => saveSection('restaurants');
 el.saveDrinkBtn.onclick = () => saveSection('drinks');
 el.saveStaffBtn.onclick = () => saveSection('staff');
 el.saveMenuBtn.onclick = () => saveSection('menus');
+if (el.convertMenuScBtn) el.convertMenuScBtn.onclick = convertCurrentRestaurantMenuSc;
 if (el.saveUsersBtn) el.saveUsersBtn.onclick = saveAdminUsers;
 if (el.refreshLogsBtn) el.refreshLogsBtn.onclick = () => loadAdminLogs();
 if (el.refreshTodayOrdersBtn) el.refreshTodayOrdersBtn.onclick = () => loadTodayOrders();
