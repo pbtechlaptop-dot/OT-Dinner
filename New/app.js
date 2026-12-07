@@ -1898,11 +1898,16 @@ function parseOrderFoodItems(order) {
       ? matchingAddonSegmentsForFood(addonSegments, part.food, rawParts[index] || part.food, isOptionFood ? optionIndexes.length : 0)
       : [];
     if (matchingSegments.length) {
+      let remaining = part.qty;
       matchingSegments.forEach(segment => {
+        const qty = Math.min(remaining, segment.qty);
+        if (qty <= 0) return;
         const label = `${part.food}（${segment.addon}）`;
         const key = `${part.food}||${segment.key}`;
-        rows.push({ key, label, qty: segment.qty });
+        rows.push({ key, label, qty });
+        remaining -= qty;
       });
+      if (remaining > 0) rows.push({ key: part.food, label: part.food, qty: remaining });
       return;
     }
     const useAddon = addon && !addonSegments.length && (!hasOptionFood || isOptionFood);
@@ -2113,10 +2118,15 @@ function displayOrderTableFood(order) {
       if (!selections.has(segment.sourceIndex)) selections.set(segment.sourceIndex, { labels: [], qty: segment.qty });
       selections.get(segment.sourceIndex).labels.push(segment.addon);
     });
-    return Array.from(selections.values()).map(selection => {
-      const qty = selections.size === 1 ? Math.max(parsed.qty, selection.qty) : selection.qty;
+    let remaining = parsed.qty;
+    const labels = Array.from(selections.values()).map(selection => {
+      const qty = Math.min(remaining, selection.qty);
+      if (qty <= 0) return '';
+      remaining -= qty;
       return `${parsed.food}（${selection.labels.join('、')}）${qty > 1 ? ` x ${qty}` : ''}`;
-    }).join(' + ');
+    }).filter(Boolean);
+    if (remaining > 0) labels.push(`${parsed.food}${remaining > 1 ? ` x ${remaining}` : ''}`);
+    return labels.join(' + ');
   }).join(' + ');
 }
 

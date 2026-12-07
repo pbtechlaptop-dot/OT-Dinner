@@ -119,7 +119,7 @@ for (const file of ['New/app.js', 'public/app.js']) {
       assert.equal(context.displayOrderTableFood({ food: pair, addon: `${roast}+${charSiu}` }),
         `${pair}\uff08${roast}\u3001${charSiu}\uff09`);
       assert.equal(context.displayOrderTableAddon({ food: pork, addon: '\u5c0f\u8fa3' }), '\u5c0f\u8fa3');
-      assert.equal(context.displayOrderTableFood({ food: `${pork} x 2`, addon: sauce }), `${pork}\uff08${sauce}\uff09 x 2`);
+      assert.equal(context.displayOrderTableFood({ food: `${pork} x 2`, addon: `${sauce} x 2` }), `${pork}\uff08${sauce}\uff09 x 2`);
       const scoped = { food: `${pork} + ${sweetSour}`, addon: `${pork}: ${sauce}\uff1b${sweetSour}: ${meat}\uff1b\u5c11\u6c41` };
       assert.equal(context.displayOrderTableFood(scoped), `${pork}\uff08${sauce}\uff09 + ${sweetSour}\uff08${meat}\uff09`);
       assert.equal(context.displayOrderTableAddon(scoped), '\u5c11\u6c41');
