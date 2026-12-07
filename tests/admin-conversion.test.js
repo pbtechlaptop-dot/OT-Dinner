@@ -76,6 +76,17 @@ test('both admin entry pages load the local converter before the same updated ad
   }
 });
 
+test('batch menu conversion button is inside the menu section in both admin pages', () => {
+  for (const file of ['public/admin.html', 'public/admin/index.html']) {
+    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    const menus = html.match(/<section\b[^>]*id="sectionMenus"[^>]*>[\s\S]*?<\/section>/)[0];
+    const drinks = html.match(/<section\b[^>]*id="sectionDrinks"[^>]*>[\s\S]*?<\/section>/)[0];
+    assert.match(menus, /id="convertMenuScBtn"/);
+    assert.doesNotMatch(drinks, /id="convertMenuScBtn"/);
+    assert.equal((html.match(/id="convertMenuScBtn"/g) || []).length, 1);
+  }
+});
+
 function bulkSetup() {
   const setupResult = setup();
   const { context } = setupResult;
