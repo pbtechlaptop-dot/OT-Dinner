@@ -859,45 +859,58 @@ async function loginRequest(username, password) {
   return payload.user || { username, permissions: [], staffDepartments: [], isRoot: false };
 }
 
-let toSc = v => String(v || '');
-let toTc = v => String(v || '');
-try {
-  if (window.OpenCC && window.OpenCC.Converter) {
-    toSc = window.OpenCC.Converter({ from: 'tw', to: 'cn' });
-    toTc = window.OpenCC.Converter({ from: 'cn', to: 'tw' });
+let chineseConverters = null;
+
+function convertChinese(value, direction) {
+  const text = String(value || '');
+  if (!text) return '';
+  try {
+    if (!chineseConverters) {
+      const opencc = window.OpenCC;
+      if (!opencc || typeof opencc.Converter !== 'function') throw new Error('OpenCC unavailable');
+      const sc = opencc.Converter({ from: 'tw', to: 'cn' });
+      const tc = opencc.Converter({ from: 'cn', to: 'tw' });
+      if (sc('腸粉') !== '肠粉' || tc('肠粉') !== '腸粉') throw new Error('OpenCC conversion failed');
+      chineseConverters = { sc, tc };
+    }
+    return chineseConverters[direction](text);
+  } catch (error) {
+    chineseConverters = null;
+    setStatus('繁簡轉換工具未能載入，請重新整理網頁後再輸入或儲存。', true);
+    throw error;
   }
-} catch {
-  toSc = v => String(v || '');
-  toTc = v => String(v || '');
+}
+
+function toSc(value) {
+  return convertChinese(value, 'sc');
+}
+
+function toTc(value) {
+  return convertChinese(value, 'tc');
+}
+
+function bindChineseFields(tc, sc) {
+  if (!tc || !sc) return;
+  const bind = (source, target, convert) => {
+    const update = event => {
+      if (event.isComposing) return;
+      try {
+        target.value = convert(String(source.value || '').trim());
+      } catch {
+        // convertChinese has already explained the failure; keep the user's text.
+      }
+    };
+    source.addEventListener('input', update);
+    source.addEventListener('compositionend', update);
+  };
+  bind(tc, sc, toSc);
+  bind(sc, tc, toTc);
 }
 
 function attachAutoConvert() {
-  el.drinkTc.addEventListener('input', () => {
-    const v = String(el.drinkTc.value || '').trim();
-    if (v) el.drinkSc.value = toSc(v);
-  });
-  el.drinkSc.addEventListener('input', () => {
-    const v = String(el.drinkSc.value || '').trim();
-    if (v) el.drinkTc.value = toTc(v);
-  });
-  el.menuTc.addEventListener('input', () => {
-    const v = String(el.menuTc.value || '').trim();
-    if (v) el.menuSc.value = toSc(v);
-  });
-  el.menuSc.addEventListener('input', () => {
-    const v = String(el.menuSc.value || '').trim();
-    if (v) el.menuTc.value = toTc(v);
-  });
-  if (el.announcementMessageTc && el.announcementMessageSc) {
-    el.announcementMessageTc.addEventListener('input', () => {
-      const v = String(el.announcementMessageTc.value || '').trim();
-      if (v) el.announcementMessageSc.value = toSc(v);
-    });
-    el.announcementMessageSc.addEventListener('input', () => {
-      const v = String(el.announcementMessageSc.value || '').trim();
-      if (v) el.announcementMessageTc.value = toTc(v);
-    });
-  }
+  bindChineseFields(el.drinkTc, el.drinkSc);
+  bindChineseFields(el.menuTc, el.menuSc);
+  bindChineseFields(el.announcementMessageTc, el.announcementMessageSc);
 }
 
 function tag(text, onRemove) {
